@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>高数上全链路</title>
+<meta name="claude:search" content="一本可交互的高等数学（上册，数二范围）第一性原理讲义：从确界原理出发，把极限、连续、导数、中值定理、泰勒公式、不定积分、定积分、反常积分、定积分应用和微分方程的每个定义与定理都证明出来，并画成一张地铁图式的定理依赖图。读者可以逐节阅读、悬停查看引用定理、追溯任一定理到公理的完整证明链、拖动互动图理解概念，还可以选中任意一段文字向 Claude 提问，问题和回答集中收在问答页。类似数学教材、交互式讲义和知识图谱。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- web fonts must not block the first paint: where Google Fonts is slow or unreachable the page stayed blank until it timed out -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Serif+SC:wght@700;900&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" crossorigin="anonymous">
+<link rel="stylesheet" href="assets/style.css?v=ak3m8x52">
+<script>window.TEX_MACROS = {"\\R":"\\mathbb{R}","\\N":"\\mathbb{N}","\\Z":"\\mathbb{Z}","\\Q":"\\mathbb{Q}","\\C":"\\mathbb{C}","\\eps":"\\varepsilon","\\d":"\\mathrm{d}","\\e":"\\mathrm{e}","\\dx":"\\,\\mathrm{d}x","\\dt":"\\,\\mathrm{d}t","\\du":"\\,\\mathrm{d}u","\\abs":"\\left|#1\\right|","\\sgn":"\\operatorname{sgn}","\\arccot":"\\operatorname{arccot}","\\Uo":"\\mathring{U}"};</script>
+</head>
+<body>
+<header class="top">
+  <button class="btn menu-btn" id="menu" type="button" aria-label="打开路线目录">目录</button>
+  <button class="btn back-btn" id="back" type="button" hidden aria-label="返回上一个位置">‹ 返回</button>
+  <a class="brand" href="#home" aria-label="回到总览">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="none" stroke="var(--l1)" stroke-width="4"/><path d="M8 15h14" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/></svg>
+    <span>高数上<span class="full"> · 第一性原理全链路</span></span>
+  </a>
+  <span class="sp"></span>
+  <div class="search"><input id="q" type="search" placeholder="搜站点：罗尔、泰勒、曲率…  按 / 聚焦" autocomplete="off" aria-label="搜索定理与章节"><div class="search-res" id="qres"></div></div>
+  <a class="btn ask-btn" id="askbtn" href="#asks" aria-label="问答：我问过 Claude 的问题">问答<i></i></a>
+  <button class="btn hide-sm" type="button" data-chal="short" aria-pressed="false">挑战模式</button>
+  <a class="btn hide-sm" href="#map">地铁图</a>
+</header>
+<div class="layout">
+  <nav class="side" id="side" aria-label="章节路线"></nav>
+  <main class="main" id="main"><div class="doc"><div class="loading">正在铺轨……<div class="bar"><i></i></div></div></div></main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+<script src="data/graph.js?v=mxhrtj06"></script>
+<script src="assets/plot.js?v=bk7q2n41"></script>
+<script src="assets/map.js?v=bk7q2n41"></script>
+<script src="assets/ask.js?v=ak3m8x52"></script>
+<script src="assets/app.js?v=ak3m8x52"></script>
+</body>
+</html>

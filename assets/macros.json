@@ -1,0 +1,17 @@
+{
+  "\\R": "\\mathbb{R}",
+  "\\N": "\\mathbb{N}",
+  "\\Z": "\\mathbb{Z}",
+  "\\Q": "\\mathbb{Q}",
+  "\\C": "\\mathbb{C}",
+  "\\eps": "\\varepsilon",
+  "\\d": "\\mathrm{d}",
+  "\\e": "\\mathrm{e}",
+  "\\dx": "\\,\\mathrm{d}x",
+  "\\dt": "\\,\\mathrm{d}t",
+  "\\du": "\\,\\mathrm{d}u",
+  "\\abs": "\\left|#1\\right|",
+  "\\sgn": "\\operatorname{sgn}",
+  "\\arccot": "\\operatorname{arccot}",
+  "\\Uo": "\\mathring{U}"
+}
