@@ -11,7 +11,7 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
   };
-  const done = new Set(LS.get('gs-done', []));
+  const done = new Set([].concat(LS.get('gs-done', []) || []).filter(i => typeof i === 'string'));
   G.rev = {};
   Object.keys(G.nodes).forEach(id => (G.nodes[id].d || []).forEach(a => { (G.rev[a] = G.rev[a] || []).push(id); }));
   const ordIdx = {}; G.order.forEach((id, k) => ordIdx[id] = k);
@@ -20,6 +20,25 @@
   G.secLine = {}; G.sections.forEach(s => G.secLine[s.id] = s.line);
   const lineOf = id => (G.nodes[id] ? G.secLine[G.nodes[id].s] : 0);
   const rd = l => `<span class="roundel" style="background:var(--l${l})">${l === 9 ? '终' : l}</span>`;
+
+  // ---------------- learned marks and the day each one comes back ----------------
+  const DAY = 864e5, GAP = [1, 3, 7, 16, 35, 90];
+  let sched = LS.get('gs-rev', {}); if (!sched || typeof sched !== 'object' || Array.isArray(sched)) sched = {};
+  (function adopt() { // marks made before there was a schedule come back a few a day
+    const old = G.order.filter(i => done.has(i) && !sched[i]); if (!old.length) return;
+    const now = Date.now(); old.forEach((i, k) => { sched[i] = { n: 1, t: now, due: now + Math.floor(k / 5) * DAY }; }); LS.set('gs-rev', sched);
+  })();
+  const endToday = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return +d; };
+  const isDue = i => done.has(i) && !!sched[i] && sched[i].due <= endToday();
+  const dueList = () => G.order.filter(i => G.nodes[i] && isDue(i)).sort((a, b) => sched[a].due - sched[b].due);
+  function setDone(id, on) {
+    if (on) { done.add(id); sched[id] = { n: 0, t: Date.now(), due: Date.now() + DAY }; } else { done.delete(id); delete sched[id]; }
+    LS.set('gs-done', Array.from(done)); LS.set('gs-rev', sched);
+    $$(`button[data-done="${id}"]`).forEach(b => { b.classList.toggle('on', on); b.textContent = on ? '已掌握' : '我懂了'; b.setAttribute('aria-pressed', on); });
+    updateProgress();
+  }
+  // 2 = fluent, 1 = shaky, 0 = forgotten; gives back the days until it is asked again
+  function grade(id, g) { const q = sched[id] || { n: 0 }; q.n = g === 2 ? Math.min(GAP.length - 1, q.n + 1) : g === 1 ? Math.max(0, q.n) : 0; q.t = Date.now(); q.due = Date.now() + (g ? GAP[q.n] : 1) * DAY; sched[id] = q; LS.set('gs-rev', sched); updateProgress(); return Math.round((q.due - Date.now()) / DAY); }
 
   // ---------------- math ----------------
   function renderMath(el) {
@@ -54,7 +73,9 @@
   // ---------------- loader ----------------
   const loaded = {}, pending = {};
   window.__secLoaded = function (id, html, wfn) { loaded[id] = { html, wfn, wdone: false }; if (pending[id]) { const cb = pending[id]; delete pending[id]; cb(); } };
-  function fetchSection(id) {
+  const layers = {}, waiting = {}; window.__layer = function (id, x) { layers[id] = x; }; window.FIGS = window.FIGS || {};
+  const extra = src => new Promise(ok => { const s = document.createElement('script'); s.src = src; s.onload = s.onerror = () => ok(); document.head.appendChild(s); });
+  function fetchText(id) {
     return new Promise((res, rej) => {
       if (loaded[id]) return res(loaded[id]);
       pending[id] = () => res(loaded[id]);
@@ -63,8 +84,41 @@
       document.head.appendChild(s);
     });
   }
+  function fetchSection(id) { // the text, the questions and counterexamples, the figures
+    if (!waiting[id]) waiting[id] = Promise.all([fetchText(id), id === 's90-panorama' ? 0 : extra('content/' + id + '.x.js?v=' + G.v), id === 's90-panorama' ? 0 : extra('content/' + id + '.f.js?v=' + G.v)])
+      .then(a => { a[0].layer = layers[id] || {}; return a[0]; }).catch(e => { delete waiting[id]; throw e; });
+    return waiting[id];
+  }
   const WREG = {};
   window.W = function (name, fn) { WREG[name] = fn; };
+
+  // ---------------- pieces the added files share ----------------
+  const GS = window.GS = {}, pages = {};
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const clean = n => { const c = n.cloneNode(true); [c].concat($$('[id]', c)).forEach(x => x.removeAttribute('id')); return c; }; // a copy must not carry the original's ids
+  // a section read as data: its text parsed once, off the page
+  function secData(id) { return fetchSection(id).then(d => { if (!d.root) { d.root = el('div', '', d.html); } return { root: d.root, layer: d.layer }; }); }
+  // a proof cut into its steps, numbered the way the questions and the figures count them
+  function stepsOf(p) {
+    const out = []; let cur = null;
+    Array.from(p.childNodes).forEach(x => {
+      if (x.nodeType === 8 || (x.nodeType === 3 && !x.textContent.trim()) || (x.nodeType === 1 && x.matches('.lab, .ptools, .npin, .ngone, .nsnap'))) return;
+      if (!cur || (x.nodeType === 1 && x.classList.contains('step'))) out.push(cur = []); cur.push(x);
+    });
+    return out;
+  }
+  GS.stepsOf = stepsOf;
+  function station(S, id) { // {n, L, proofs: [[step, …], …]}, every step a fresh copy
+    const a = S.root.querySelector('article[id="' + id + '"]'); let k = -1;
+    const proofs = a ? $$(':scope > .proof', a).map(p => stepsOf(p).map(g => { const d = el('div', 'st'); g.forEach(x => { if (x.nodeType === 3) d.append(el('div', '', esc(x.textContent))); else d.append(clean(x)); }); if (g[0].nodeType === 1 && g[0].classList.contains('step')) d.dataset.k = ++k; return d; })) : [];
+    return { id, n: G.nodes[id], L: S.layer[id] || {}, proofs };
+  }
+  // an added page is kept while the reader is away, so 返回 finds it as it was
+  function showPage(name, keep) {
+    const d = pages[name]; setCur(name); main.className = 'main wide'; main.removeAttribute('data-line'); document.title = d.title + ' · 高数上全链路'; main.innerHTML = '';
+    if (keep && d.view && !GS.arg) { main.append(d.view); if (d.onback) d.onback(d.view); return; }
+    d.view = el('div', d.cls); main.append(d.view); const arg = GS.arg; GS.arg = null; d.show(d.view, arg || {}); window.scrollTo(0, 0);
+  }
 
   // ---------------- shell ----------------
   const main = $('#main'), side = $('#side');
@@ -72,7 +126,7 @@
 
   function buildSide() {
     const groups = {}; G.sections.forEach(s => (groups[s.line] = groups[s.line] || []).push(s));
-    let h = `<ul class="route"><li><a class="st" href="#home" data-sec="home" style="--accent:var(--l9)"><span>总览与地铁图</span></a></li><li><a class="st" href="#quiz" data-sec="quiz" style="--accent:var(--l9)"><span>连线挑战：考依赖关系</span></a></li><li><a class="st" href="#history" data-sec="history" style="--accent:var(--l9)"><span>倒着盖的大楼：按年份重放</span></a></li><li><a class="st" href="#asks" data-sec="asks" style="--accent:var(--l9)"><span>问答：我问过 Claude 的</span></a></li></ul><button class="chal-sw" type="button" data-chal aria-pressed="false"></button>`;
+    let h = `<ul class="route"><li><a class="st" href="#home" data-sec="home" style="--accent:var(--l9)"><span>总览与地铁图</span></a></li><li><a class="st" href="#exam" data-sec="exam" style="--accent:var(--l9)"><span>期末复习：按真题考点</span><span class="pg" data-exam></span></a></li><li><a class="st" href="#review" data-sec="review" style="--accent:var(--l9)"><span>复习：懂了的会回来考你</span><span class="pg" data-due></span></a></li><li><a class="st" href="#quiz" data-sec="quiz" style="--accent:var(--l9)"><span>连线挑战：考依赖关系</span></a></li><li><a class="st" href="#cut" data-sec="cut" style="--accent:var(--l9)"><span>抽掉一站：看谁跟着倒</span></a></li><li><a class="st" href="#rational" data-sec="rational" style="--accent:var(--l9)"><span>有理数镇：没有确界原理的地方</span></a></li><li><a class="st" href="#history" data-sec="history" style="--accent:var(--l9)"><span>倒着盖的大楼：按年份重放</span></a></li><li><a class="st" href="#asks" data-sec="asks" style="--accent:var(--l9)"><span>问答：我问过 Claude 的</span></a></li></ul><button class="chal-sw" type="button" data-chal aria-pressed="false"></button>`;
     Object.keys(groups).map(Number).sort((a, b) => a - b).forEach(l => {
       h += `<div class="line-h">${rd(l)}<span>${esc(LN[l])}</span></div><ul class="route" data-line="${l}">` +
         groups[l].map(s => `<li><a class="st${s.ready ? '' : ' missing'}" href="#${s.id}" data-sec="${s.id}"><span class="n">${esc(s.num)}</span><span>${esc(s.short || s.title)}</span><span class="pg"></span></a></li>`).join('') + '</ul>';
@@ -87,6 +141,8 @@
       a.querySelector('.pg').textContent = ids.length ? `${k}/${ids.length}` : '';
       a.classList.toggle('done', ids.length > 0 && k === ids.length);
     });
+    const n = dueList().length; $$('[data-due]').forEach(x => { x.textContent = n ? n + ' 站到期' : ''; });
+    if (GS.examPg) $$('[data-exam]').forEach(x => { x.textContent = GS.examPg(); });
   }
   function setCur(id) {
     current = id;
@@ -153,6 +209,7 @@
         if (pr.dataset.collapsed === '1') pr.classList.add('collapsed');
       });
       addGuess(a, b, n);
+      if (GS.card) GS.card(a, b, n, id, (loaded[sec.id] || {}).layer || {});
       if (G.nodes[id]) h.querySelector('.node-tools').insertAdjacentHTML('afterbegin', `<button class="tbtn ai" type="button" data-teach="${id}">讲给我听</button>`);
       const f = document.createElement('div'); f.className = 'node-links';
       f.innerHTML = `<div class="row"><span class="rl">前置站（证明用到）</span>${chips(n.d, '无：这是起点')}</div>${n.ad && n.ad.length ? `<div class="row"><span class="rl">只在另证或例子里用到</span>${chips(n.ad, '')}</div>` : ''}<div class="row"><span class="rl">后续站（被谁用到）</span>${chips(G.rev[id], '暂无')}</div>`;
@@ -168,6 +225,9 @@
       bt.addEventListener('click', () => { x.classList.toggle('hidden'); bt.textContent = x.classList.contains('hidden') ? '先自己想想，再点开解答' : '收起解答'; });
       x.prepend(bt);
     });
+    // 例 12 of a section can be linked to: #s34-monotone-convex-ex12
+    $$('.example', root).forEach(x => { const b = $('.ex-q b', x), m = b && /^例\s*(\d+)/.exec(b.textContent); if (m && !x.id) x.id = sec.id + '-ex' + m[1]; });
+    if (GS.cardsDone) GS.cardsDone(root);
   }
   // Wide display formulas scroll sideways inside their box; fade the right edge while part of the formula is
   // hidden there, so readers on phones can tell there is more. Measured lazily (ResizeObserver fires once a block
@@ -220,6 +280,18 @@
     if (on) { const r = st.rail; if (on.offsetTop < r.scrollTop || on.offsetTop + on.offsetHeight > r.scrollTop + r.clientHeight) r.scrollTop = on.offsetTop - r.clientHeight / 3; }
   }
   window.addEventListener('scroll', () => { if (railState && !railRaf) railRaf = requestAnimationFrame(railSync); }, { passive: true });
+  // the last place read, for 接着读 on the home page
+  let posT = null;
+  function keepPos() {
+    if (!secById[current] || !$('.doc .sec-head', main)) return; let key = current;
+    for (const a of $$('.doc>article.node', main)) { if (a.getBoundingClientRect().top <= innerHeight * .45) key = a.id; else break; }
+    const p = LS.get('gs-pos', {}), o = p && typeof p === 'object' && !Array.isArray(p) ? p : {}; o.last = { sec: current, key, t: Date.now() }; LS.set('gs-pos', o);
+  }
+  window.addEventListener('scroll', () => { clearTimeout(posT); posT = setTimeout(keepPos, 400); }, { passive: true });
+  function lastPlace() {
+    const p = LS.get('gs-pos', {}), l = p && p.last; if (!l || typeof l !== 'object') return null; const sec = secById[l.sec]; if (!sec) return null;
+    const n = l.key && G.nodes[l.key], ok = n || (l.key && G.anchors && G.anchors[l.key]); return { href: ok ? l.key : l.sec, text: `${sec.num} ${n ? n.t : sec.title}` };
+  }
   function secHead(sec) {
     return `<div class="sec-head"><div class="crumb">${rd(sec.line)}<span>${esc(LN[sec.line])}${sec.num === LN[sec.line] ? '' : ' · ' + esc(sec.num)}</span></div><h1>${esc(sec.title)}</h1></div>`;
   }
@@ -282,12 +354,17 @@
     if (typeQ && typeQ.doc.contains(t)) { let b = t; while (b.parentNode && b.parentNode !== typeQ.doc) b = b.parentNode; typeset(b); }
     const gn = t.closest('.node[data-g]'); if (gn && gn !== t) gn.dataset.g = '3'; // a link into a hidden proof opens it
     t.scrollIntoView({ block: 'start' });
-    if (t.classList.contains('node')) { t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); }
+    if (t.matches('.node, .example')) { t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); }
     // Blocks near the target only get their real height once rendered (content-visibility) or typeset, which can
     // push the target away from the top; keep it pinned for a moment unless the reader starts scrolling.
     const go = !pin; pin = { t, until: performance.now() + 2500 }; if (go) requestAnimationFrame(pinTick);
   }
   let pin = null;
+  function pinTo(t, off) {
+    if (typeQ && typeQ.doc.contains(t)) { let b = t; while (b.parentNode && b.parentNode !== typeQ.doc) b = b.parentNode; typeset(b); }
+    const gn = t.closest('.node[data-g]'); if (gn && gn !== t) gn.dataset.g = '3';
+    window.scrollBy(0, t.getBoundingClientRect().top - off); const go = !pin; pin = { t, off, until: performance.now() + 2500 }; if (go) requestAnimationFrame(pinTick);
+  }
   function pinTick() {
     if (!pin) return;
     const p = pin, now = performance.now();
@@ -307,8 +384,18 @@
     const n = G.nodes[id], sec = secById[n.s], l = sec.line;
     return `<div class="ph">${rd(l)}<span class="kind" style="--kc:var(--${n.k})">${KIND[n.k] || ''} ${esc(n.no || '')}</span><b>${esc(n.t)}</b></div>
       <div class="pb">${n.st || esc(n.note || '')}</div>
-      <div class="pf"><a class="btn" href="#${id}">去这一站</a><button class="btn" type="button" data-trace="${id}">追溯到公理</button></div>
+      <div class="pf"><a class="btn" href="#${id}">去这一站</a><button class="btn" type="button" data-trace="${id}">追溯到公理</button>${/^(def|ax)$/.test(n.k) ? '' : `<button class="btn" type="button" data-peek="${id}">就在这里看证明</button>`}</div>
       <div style="color:var(--muted);font-size:12.5px;margin-top:6px">${esc(sec.num)} ${esc(sec.title)}${sec.ready ? '' : '（施工中）'}</div>`;
+  }
+  async function peekProof(b) {
+    const id = b.dataset.peek, host = b.closest('.pop, .map-side, .hinfo'); if (!host || !G.nodes[id]) return; b.disabled = true;
+    try {
+      const S = await secData(G.nodes[id].s), art = S.root.querySelector('article[id="' + id + '"]'), pr = art && (art.querySelector('.proof') || art.querySelector('.cited')), w = el('div', 'peek'); if (!host.isConnected) return;
+      if (pr) Array.from(clean(pr).childNodes).forEach(x => w.append(x)); else w.innerHTML = '<p>这一站没有单独的证明，来历写在它自己的卡片里。</p>';
+      $$('a[href^="#"]', w).forEach(x => { const t = decodeURIComponent(x.getAttribute('href').slice(1)); if (G.nodes[t]) { x.classList.add('ref'); x.style.setProperty('--rc', `var(--l${lineOf(t)})`); } });
+      renderMath(w); gluePunct(w); watchOverflow(w); b.remove(); const st = host.querySelector('.pb'); if (st) st.after(w); else host.append(w);
+      if (host === pop && canHover() && popFor) { const r = popFor.getBoundingClientRect(), ph = pop.offsetHeight; let top = r.bottom + 8; if (top + ph > innerHeight - 8) top = Math.max(8, Math.min(r.top - ph - 8, innerHeight - ph - 8)); pop.style.top = top + 'px'; }
+    } catch (e) { b.disabled = false; b.textContent = '没加载出来，再点一次'; }
   }
   function showPop(a) {
     const id = a.dataset.ref; if (!G.nodes[id]) return;
@@ -333,7 +420,7 @@
   pop.addEventListener('mouseleave', () => { if (canHover()) popT = setTimeout(hidePop, 250); });
   window.addEventListener('scroll', () => { if (popFor) hidePop(); }, { passive: true });
   // touch screens: a tap outside the preview (and not on another reference) closes it
-  document.addEventListener('click', e => { if (popFor && !canHover() && !e.target.closest('.pop, [data-ref]')) hidePop(); }, true);
+  document.addEventListener('click', e => { if (popFor && !canHover() && !e.target.closest('.pop, [data-ref], .asksel, .asktoast')) hidePop(); }, true);
 
   // ---------------- trace modal ----------------
   const modal = document.createElement('div'); modal.className = 'modal'; modal.innerHTML = '<div class="box" role="dialog" aria-modal="true"><div class="mh"></div><div class="mb"></div></div>'; document.body.appendChild(modal);
@@ -375,13 +462,11 @@
     const rf = !canHover() && e.target.closest('[data-ref]');
     if (rf && !rf.closest('.pop') && G.nodes[rf.dataset.ref]) { e.preventDefault(); showPop(rf); return; }
     const tr = e.target.closest('[data-trace]'); if (tr) { e.preventDefault(); openTrace(tr.dataset.trace); return; }
+    const pk = e.target.closest('[data-peek]'); if (pk) { e.preventDefault(); peekProof(pk); return; }
     const cb = e.target.closest('[data-chal]'); if (cb) { setChal(!chal); return; }
     const dn = e.target.closest('button[data-done]');
     if (dn) {
-      const id = dn.dataset.done; if (done.has(id)) done.delete(id); else done.add(id);
-      LS.set('gs-done', Array.from(done));
-      $$(`button[data-done="${id}"]`).forEach(b => { b.classList.toggle('on', done.has(id)); b.textContent = done.has(id) ? '已掌握' : '我懂了'; b.setAttribute('aria-pressed', done.has(id)); });
-      updateProgress(); return;
+      const id = dn.dataset.done; setDone(id, !done.has(id)); return;
     }
     const a = e.target.closest('a[href^="#"]');
     if (a) { hidePop(); if (modal.classList.contains('open') && !a.closest('.mh')) closeModal(); }
@@ -451,9 +536,11 @@
     const prog = nDone
       ? `<div class="prog"><span>你的进度：已掌握 <strong>${nDone}</strong> / ${ns.length} 站（${pct < 1 ? '不到 1%' : pct + '%'}）</span><span class="pbar"><i style="width:${Math.max(pct, 1)}%"></i></span></div>`
       : `<div class="prog"><span>读懂一站，就点卡片右上角的“我懂了”：进度记在这台设备上，侧栏和地铁图都会标出来。</span></div>`;
+    const last = lastPlace(), nDue = dueList().length;
+    const goon = `<div class="goon">${last ? `<a class="btn on" href="#${last.href}">接着读：${esc(last.text)}</a>` : ''}${nDue ? `<a class="btn" href="#review">复习：${nDue} 站到期</a>` : ''}<a class="btn" href="#exam">期末复习：按真题考点</a></div>`;
     main.innerHTML = `<div class="home">
       <section class="hero"><div><h1>高等数学（上）<br>第一性原理全链路</h1>
-        <p>把同济版上册（数二范围）的每个定义、定理、公式都当成一座地铁站：它从哪几站换乘而来，又通往哪里，全部画出来、证出来。起点只有一条公理——确界原理；终点是二阶常系数线性微分方程。</p></div>
+        <p>把同济版上册（数二范围）的每个定义、定理、公式都当成一座地铁站：它从哪几站换乘而来，又通往哪里，全部画出来、证出来。起点只有一条公理——确界原理；终点是二阶常系数线性微分方程。</p>${goon}</div>
         <div class="stats"><div><b>${ns.length}</b><span>座站点（定义 / 定理 / 公式 / 方法）</span></div><div><b>${thm}</b><span>条定理、引理与性质，几乎全部给证明</span></div><div><b>${G.sections.filter(s => s.ready).length}</b><span>个小节已开通</span></div><div><b>${G.widgets || 0}</b><span>张可以动手拖的互动图</span></div>${prog}</div>
       </section>
       <section class="band"><h2 style="margin-top:0">定理地铁图：横向是“离公理有多远”，每条色带是一章</h2>${legend()}
@@ -469,9 +556,13 @@
         <div><h3>倒着盖的大楼：按年份重放全书</h3><p>书从公理往上讲，人类却是从顶楼往下盖的：导数和积分用了两百年，极限才有定义；又过了五十年，实数才被造出来。拖动年份，看 ${ns.length} 站哪一年出现、哪些在半空中悬了多久。</p><a class="btn" href="#history">去看大楼</a></div>
         <div class="ai-only"><h3>讲给我听：她来批改你的证明</h3><p>每张卡片右上角多了一个“讲给我听”。证明别看，用你自己的话讲一遍它为什么成立，页面里的 Claude 会对照本站的证明和依赖图批改：哪一步漏了，哪里是循环论证，然后追问你一个问题。</p><a class="btn" href="#thm-rolle">拿罗尔定理试试</a></div>
       </div></section>
-      <section class="band"><h2>别光看：两种逼自己动脑的办法</h2><div class="ways">
+      <section class="band"><h2>别光看：几种逼自己动脑的办法</h2><div class="ways">
         <div><h3>挑战模式：先猜后看</h3><p>打开以后，每张定理卡片只露出“为什么需要它”和结论，证明先藏起来。你先自己想，想不出再要提示：第一条只告诉你用到哪几站，第二条给思路，最后才是完整证明。能自己拼出来的证明，才算你的。</p><button class="btn" type="button" data-chal></button></div>
-        <div><h3>连线挑战：考依赖关系</h3><p>题目由依赖图自动出，永远做不完。一类问“证明它直接用到哪几站”，选项里混着反过来要靠它才能证的站，选了就是循环论证；另一类让你把四站按逻辑先后排好。</p><a class="btn" href="#quiz">来几题</a></div>
+        <div><h3>连线挑战：考依赖关系</h3><p>题目由依赖图自动出，永远做不完。一类问“证明它直接用到哪几站”，选项里混着反过来要靠它才能证的站，选了就是循环论证；另一类让你把四站按逻辑先后排好，还有一类问抽掉一站以后另一站倒不倒。</p><a class="btn" href="#quiz">来几题</a></div>
+        <div><h3>去掉一个条件：看它怎么垮</h3><p>定理卡片里有一张会动的图。把条件一个一个去掉，图当场换成反例，再点一下，看证明断在哪一步。</p><a class="btn" href="#thm-rolle">拿罗尔定理试试</a></div>
+        <div><h3>复习：懂了的会回来考你</h3><p>点过“我懂了”的站，隔 1、3、7、16、35、90 天回来问你一次。答对了隔得更久，答错了第二天重来。</p><a class="btn" href="#review">去复习</a></div>
+        <div><h3>抽掉一站：看谁跟着倒</h3><p>抽掉确界原理，或者任何一站，看倒塌从地基往上传，一直传到微分方程。</p><a class="btn" href="#cut">动手抽</a></div>
+        <div><h3>有理数镇：没有确界原理的地方</h3><p>二十条定理搬到一个只认分数的镇上。你来押，哪几条还站得住。</p><a class="btn" href="#rational">进镇</a></div>
       </div></section>
       <section class="band"><h2>线路与站点</h2><div class="lines">${Object.keys(groups).map(Number).sort((a, b) => a - b).map(l => `<div class="ln"><h3>${rd(l)}${esc(LN[l])}</h3>${groups[l].map(s => `<a href="#${s.id}"><span class="n">${esc(s.num)}</span><span>${esc(s.title)}</span></a>`).join('')}</div>`).join('')}</div></section>
     </div>`;
@@ -526,6 +617,24 @@
     }
     return null;
   }
+  // without a, is b still proved? asked the book's way: through the chain of proofs written here
+  function makeCutQ(ids) {
+    const real = ids.filter(i => G.nodes[i].k !== 'def'), soft = i => (G.nodes[i].ad || []), one = a => a[rnd(a.length)];
+    for (let t = 0; t < 40 && real.length > 1; t++) {
+      const a = one(real), down = MetroMap.descendants(G, a), up = MetroMap.ancestors(G, a), yes = Math.random() < .5; let c;
+      if (yes) { c = real.filter(i => down.has(i)); const far = c.filter(i => !(G.nodes[i].d || []).includes(a)); if (far.length && Math.random() < .75) c = far; }
+      else {
+        const dark = new Set(down); dark.add(a); const plainly = i => !soft(i).some(x => dark.has(x)) && ![...MetroMap.ancestors(G, i)].some(y => soft(y).some(x => dark.has(x))); // an optional second proof would blur the answer
+        const no = real.filter(i => i !== a && !down.has(i)), back = no.filter(i => up.has(i)), near = no.filter(i => !up.has(i) && ordIdx[i] > ordIdx[a] && Math.abs(lineOf(i) - lineOf(a)) <= 1);
+        c = (back.length && Math.random() < .4 ? back : near.length ? near : no).filter(plainly);
+      }
+      if (c.length) return { type: 'cut', a, b: one(c), yes };
+    }
+    return null;
+  }
+  function lineTo(a, b) { // the shortest line of direct uses from a up to b
+    const from = { [b]: null }, q = [b]; while (q.length) { const x = q.shift(); if (x === a) { const o = []; for (let y = a; y != null; y = from[y]) o.push(y); return o; } (G.nodes[x].d || []).filter(y => G.nodes[y]).forEach(y => { if (!(y in from)) { from[y] = x; q.push(y); } }); } return [a, b];
+  }
   const qLabel = id => `${rd(lineOf(id))}<span>${esc(G.nodes[id].t)}</span>`;
   let quizKeep = null, histKeep = null;
   function showQuiz(keep) {
@@ -545,7 +654,7 @@
     const foot = (x, ok, msg) => `<div class="qres ${ok ? 'ok' : 'bad'}"><b>${ok ? '全对。' : '没全对。'}</b>${msg}</div><div class="qact"><button class="btn on" type="button" data-next>下一题</button><a class="btn" href="#${x}">去读${esc(G.nodes[x].t)}</a><button class="btn" type="button" data-trace="${x}">看它的整条链</button></div>`;
     function next() {
       const ids = quizPool(scope);
-      const q = ids.length < 4 ? null : (Math.random() < .35 && makeChainQ(ids)) || makeDepsQ(ids) || makeChainQ(ids);
+      const q = ids.length < 4 ? null : (z => (z < .3 && makeChainQ(ids)) || (z >= .3 && z < .6 && makeCutQ(ids)))(Math.random()) || makeDepsQ(ids) || makeChainQ(ids);
       if (!q) { card.innerHTML = `<p>这个范围里的站还不够出题。${scope === 'done' ? '先去读几站、点“我懂了”，或者把范围换成主干站。' : ''}</p>`; return; }
       if (q.type === 'deps') {
         const n = G.nodes[q.x];
@@ -568,6 +677,18 @@
           $('.qact', card).outerHTML = foot(q.x, ok, ok ? '这一站踩在哪、撑着谁，你是清楚的。' : '对照每个选项后面的说明，再去读一遍证明。');
           $('[data-next]', card).addEventListener('click', go);
         });
+      } else if (q.type === 'cut') {
+        card.innerHTML = `<p class="qq">要是没有<b>${esc(G.nodes[q.a].t)}</b>，<b>${esc(G.nodes[q.b].t)}</b>还证得出来吗？（按这本书的证法算。）</p>
+          <div class="qopts"><button class="qopt" type="button" data-y="1">证不出来，它跟着倒</button><button class="qopt" type="button" data-y="0">照样证得出来</button></div>
+          <div class="qact"><button class="btn" type="button" data-next>换一题</button></div>`;
+        renderMath(card);
+        $$('.qopt', card).forEach(b => b.addEventListener('click', () => {
+          if (card.dataset.done) return; card.dataset.done = '1'; const ok = (b.dataset.y === '1') === q.yes;
+          $$('.qopt', card).forEach(x => { x.disabled = true; const t = (x.dataset.y === '1') === q.yes; if (t) x.classList.add('yes', 'right'); else if (x === b) x.classList.add('no', 'wrong'); });
+          record(ok); const way = q.yes ? lineTo(q.a, q.b) : [];
+          $('.qact', card).outerHTML = (q.yes ? `<div class="qchain">${way.map(i => `<a class="chip" href="#${i}" data-ref="${i}">${qLabel(i)}</a>`).join('<span class="arr">→</span>')}</div>` : '') + foot(q.b, ok, q.yes ? '它会倒，路是上面这样一站一站连过去的。' : `它的整条证明链上没有${esc(G.nodes[q.a].t)}${MetroMap.ancestors(G, q.a).has(q.b) ? '，反倒是后者要靠前者' : ''}。`);
+          $('[data-next]', card).addEventListener('click', go);
+        }));
       } else {
         const top = q.chain[3]; let pick = [];
         card.innerHTML = `<p class="qq">这四站在同一条证明链上：每一站的证明都直接用到前一站。按逻辑先后依次点它们，<b>从最靠近公理的点起</b>。</p>
@@ -944,9 +1065,10 @@ thm-s73-existence|1876`.split('\n').forEach(r => { const p = r.split('|'); if (G
     p.innerHTML = `<span class="lab">讲给我听</span><p class="tq">别看证明。用你自己的话讲：它为什么成立，踩着前面哪几站？讲错了我会骂，讲对了我也不会夸你。</p><div class="tlog" aria-live="polite"></div>
       <textarea rows="4" placeholder="用自己的话写，两三句也行。写不出来就点“不会讲，你先问我”。"></textarea>
       <div class="gbtns"><button class="btn" type="button" data-t="send">交卷</button><button class="btn" type="button" data-t="ask">不会讲，你先问我</button><button class="btn" type="button" data-t="close">收起</button></div>
-      <p class="tnote">由 Claude 现场批改，第一次用会弹授权，消耗的是你自己账号的额度。她手里有本站这一站的证明和依赖关系，但偶尔也会判错，拿不准就对照证明。</p>`;
+      <p class="tnote">由 Claude 现场批改，第一次用会弹授权，消耗的是你自己账号的额度，型号和 Effort 用页内提问时选的那个。她手里有本站这一站的证明和依赖关系，但偶尔也会判错，拿不准就对照证明。</p>`;
     a.querySelector('.node-b').appendChild(p);
     const log = p.querySelector('.tlog'), ta = p.querySelector('textarea');
+    if (Ask) { ta.value = Ask.draftOf(id); ta.addEventListener('input', () => Ask.keepTeach(id, ta.value)); }
     const bubble = (cls, text) => { const d = document.createElement('div'); d.className = 'tb ' + cls; d.textContent = text; log.appendChild(d); return d; };
     const send = async text => {
       if (busy || !askAI) return;
@@ -954,11 +1076,14 @@ thm-s73-existence|1876`.split('\n').forEach(r => { const p = r.split('|'); if (G
       msgs.push({ role: 'user', content: msgs.length ? text : teachBrief(id) + text });
       const out = bubble('her', '……'); busy = new AbortController(); p.classList.add('busy');
       try {
-        const r = await askAI(msgs, { cache: false, signal: busy.signal, onText: ({ text }) => { if (text) out.textContent = text; } });
+        const r = await askAI(msgs, { ...(Ask ? Ask.opts() : {}), cache: false, signal: busy.signal, onText: ({ text }) => { if (text) out.textContent = text; } });
         const t = (r && r.text || '').trim() || '（她没说话。再交一次试试。）';
         msgs.push({ role: 'assistant', content: t });
         out.innerHTML = esc(t).replace(/\n+/g, '<br>'); renderMath(out);
-        const v = /^【(过关|差一点|没过)】/.exec(t); if (v) out.classList.add(v[1] === '过关' ? 'pass' : v[1] === '没过' ? 'fail' : 'near');
+        const v = /^【(过关|差一点|没过)】/.exec(t); if (v) {
+          out.classList.add(v[1] === '过关' ? 'pass' : v[1] === '没过' ? 'fail' : 'near');
+          if (v[1] === '过关' && !done.has(id)) { const k = el('button', 'btn', '讲通了，标成“已掌握”'); k.type = 'button'; k.addEventListener('click', () => { setDone(id, true); k.remove(); }); log.appendChild(k); }
+        }
       } catch (e) {
         msgs.pop();
         const c = e && e.code;
@@ -973,7 +1098,7 @@ thm-s73-existence|1876`.split('\n').forEach(r => { const p = r.split('|'); if (G
       if (b.dataset.t === 'close') { if (busy) busy.abort(); p.hidden = true; return; }
       if (b.dataset.t === 'ask') return send('（我还不会讲，你先问我一个引导问题。）');
       const v = ta.value.trim(); if (!v) { ta.focus(); return; }
-      ta.value = ''; send(v.slice(0, 2000));
+      ta.value = ''; if (Ask) Ask.keepTeach(id, ''); send(v.slice(0, 2000));
     });
     ta.focus();
   }
@@ -1010,6 +1135,7 @@ thm-s73-existence|1876`.split('\n').forEach(r => { const p = r.split('|'); if (G
     return {
       p: bits(doc, '.proof', x => x.classList.contains('collapsed')), x: bits(doc, '.ex-a.hide', x => x.classList.contains('hidden')), d: bits(doc, 'details', x => x.open),
       g: $$('.node[data-g]', doc).filter(a => a.dataset.g !== '0' && a.id).map(a => [a.id, a.dataset.g]),
+      cut: GS.cutState ? GS.cutState(doc) : [],
       teach: $$('.teach', doc).map(p => { const a = p.closest('article.node'); return a && a.id ? [a.id, p] : null; }).filter(Boolean)
     };
   }
@@ -1019,6 +1145,7 @@ thm-s73-existence|1876`.split('\n').forEach(r => { const p = r.split('|'); if (G
       const X = $$('.ex-a.hide', doc); if (u.x.length === X.length) X.forEach((x, i) => { if (x.classList.contains('hidden') !== (u.x[i] === '1')) { const bt = x.querySelector(':scope > .ex-toggle'); if (bt) bt.click(); } });
       const D = $$('details', doc); if (u.d.length === D.length) D.forEach((x, i) => { x.open = u.d[i] === '1'; });
       u.g.forEach(([id, g]) => { const a = document.getElementById(id); if (a && a.dataset.g != null) a.dataset.g = g; });
+      if (GS.cutApply) GS.cutApply(doc, u.cut || []);
       // a 讲给我听 conversation is moved back into its card as the live element, so nothing typed or answered is lost
       (u.teach || []).forEach(([id, p]) => { const a = document.getElementById(id), b = a && a.querySelector('.node-b'); if (b && !a.querySelector('.teach')) b.appendChild(p); });
     } catch (e) { console.error(e); }
@@ -1062,7 +1189,17 @@ thm-s73-existence|1876`.split('\n').forEach(r => { const p = r.split('|'); if (G
     const s = navStack.pop(); syncBack(); if (!s) return;
     closeModal(); hidePop(); setMenu(false);
     restoring = s;
-    if (curHash() === s.hash) route(); else location.hash = s.hash;
+    if (curHash() === s.hash) return route();
+    if (at > 0 && trail[at - 1] === s.hash) { const was = at; history.back(); setTimeout(() => { if (restoring === s && at === was) location.hash = s.hash; }, 500); return; }
+    location.hash = s.hash;
+  }
+  // every entry in the browser's history is numbered, so that going back can be told from going on
+  let trail = [], at = -1;
+  function step(hk) {
+    let k = null; try { const st = history.state; k = st && Number.isInteger(st.gs) ? st.gs : null; } catch (e) { }
+    if (k != null && at >= 0 && k !== at) { const dir = k - at; at = k; trail[at] = hk; return dir; }
+    if (k == null) { at++; trail.length = at; trail[at] = hk; try { history.replaceState({ gs: at }, ''); } catch (e) { } return 0; }
+    if (at < 0) at = k; trail[at] = hk; return 0;
   }
   if (backBtn) backBtn.addEventListener('click', goBack);
   // go to a remembered place (the text a question was asked about) and keep the way back to where we are now
@@ -1077,7 +1214,8 @@ thm-s73-existence|1876`.split('\n').forEach(r => { const p = r.split('|'); if (G
 
   function route() {
     const h = decodeURIComponent(location.hash.slice(1)), hk = h || 'home';
-    const back = restoring, from = leaving, fwd = visiting; restoring = null; leaving = null; visiting = false;
+    let back = restoring, from = leaving; const fwd = visiting, dir = step(hk); restoring = null; leaving = null; visiting = false;
+    if (!back && dir < 0 && navStack.length && navStack[navStack.length - 1].hash === hk) { back = navStack.pop(); closeModal(); hidePop(); setMenu(false); }
     if ((!back || fwd) && shownHash != null && (shownHash !== hk || fwd)) {
       navStack.push(from && from.hash === shownHash && performance.now() - from.t < 3000 ? from : { hash: shownHash, y: 0 });
       if (navStack.length > 60) navStack.shift();
@@ -1088,11 +1226,12 @@ thm-s73-existence|1876`.split('\n').forEach(r => { const p = r.split('|'); if (G
     if (h === 'map') return page(showMap);
     if (h === 'quiz') return page(() => showQuiz(!!back));
     if (h === 'history') return page(() => showHistory(!!back));
+    if (pages[h]) return page(() => showPage(h, !!back));
     if (h === 'asks') return page(() => { if (Ask) Ask.show(!!back); else showHome(); });
     if (secById[h]) { const t = current === h && document.getElementById(h); return showSection(h, t && t.closest('.doc') && !t.closest('.sec-head') ? h : null, back); }
     if (G.nodes[h]) return showSection(G.nodes[h].s, h, back);
     if (G.anchors && G.anchors[h]) return showSection(G.anchors[h], h, back);
-    const m = /^(s\d\d-[a-z-]+?)-h\d+$/.exec(h); if (m && secById[m[1]]) return showSection(m[1], h, back);
+    const m = /^(s\d\d-[a-z-]+?)-(h\d+|p\d+|ex\d+|intro|sum|all)$/.exec(h); if (m && secById[m[1]]) return showSection(m[1], h, back);
     page(showHome);
   }
   window.addEventListener('hashchange', route);
@@ -1102,9 +1241,18 @@ thm-s73-existence|1876`.split('\n').forEach(r => { const p = r.split('|'); if (G
   const Ask = window.AskBox ? window.AskBox({
     G, $, $$, esc, LS, KIND, main, secById, renderMath, plain, snap, visit, setCur, curHash,
     cur: () => current, ai: () => askAI, aiOff() { askAI = null; document.body.classList.remove('has-ai'); }, onAI(f) { aiReady.push(f); if (askAI) f(); },
-    popNode: () => (popFor ? popFor.dataset.ref : null), traceNode: () => (modal.classList.contains('open') && traceNow ? traceNow.id : null), pinned: () => !!pin
+    popNode: () => (popFor ? popFor.dataset.ref : null), traceNode: () => (modal.classList.contains('open') && traceNow ? traceNow.id : null), pinned: () => !!pin, pinTo,
+    known: h => ['home', 'map', 'quiz', 'history', 'asks'].includes(h) || !!pages[h] || !!secById[h] || !!G.nodes[h] || !!(G.anchors && G.anchors[h]) || /^(s\d\d-[a-z-]+?)-(h\d+|p\d+|ex\d+|intro|sum|all)$/.test(h || '')
   }) : null;
+  // ---------------- what the added files (card, review, cut) may use ----------------
+  Object.assign(GS, {
+    G, $, $$, esc, el, LS, KIND, LN, main, rd, lineOf, chips, clean, renderMath, gluePunct, watchOverflow, done, dueList, grade, setDone, ord: ordIdx, sched: () => sched,
+    ids: G.order.filter(i => G.nodes[i]), nm: id => G.nodes[id].t, deps: id => (G.nodes[id].d || []).filter(x => G.nodes[x]), down: id => MetroMap.descendants(G, id), lamp: i => (!done.has(i) ? 'off' : isDue(i) ? 'due' : 'on'),
+    data: secData, station, canHover, curHash, openTrace, showSection, layerOf: id => layers[id] || {}, page(name, def) { pages[name] = def; },
+    go(h, state) { leaving = snap(); GS.arg = state || null; if (curHash() === h) route(); else location.hash = h; }, back: () => (navStack.length ? goBack() : null),
+    math(x) { renderMath(x); gluePunct(x); watchOverflow(x); return x; }
+  });
+  (window.GSX || []).forEach(f => { try { f(GS); } catch (e) { console.error(e); } });
   buildSide();
   route();
-  window.GS = { openTrace, showSection, renderMath };
 })();

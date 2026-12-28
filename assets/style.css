@@ -491,8 +491,18 @@ body.has-ai .ai-only{display:block}
 .btn.ask-btn.busy i{background:var(--muted)}
 .asksel{position:fixed;z-index:85;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font:700 14px/1 var(--font);box-shadow:0 6px 24px rgba(0,0,0,.28);cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .asksel[hidden]{display:none}
-.asksel.dock{left:50%;top:auto;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);min-height:46px;padding:0 22px;font-size:15px}
+.asksel.dock{left:50%;top:auto;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);min-height:50px;padding:0 26px;font-size:16px;white-space:nowrap}
 .asksel.dock.hi{top:66px;bottom:auto}
+/* touch: the pill is always on screen. Idle it sits in the corner; with text selected it grows and moves to the middle */
+.asksel.dock.idle{left:auto;right:14px;transform:none;min-height:44px;padding:0 16px;font-size:14px}
+body:has(.pop.open) .asksel.dock.idle{top:66px;bottom:auto}
+body.ask-pick .asksel.dock.idle{background:var(--l1);color:#fff}
+.asktip{position:fixed;z-index:85;left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 62px);transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;padding:7px 12px;border-radius:10px;background:var(--card);color:var(--ink);border:1px solid var(--rule2);font:600 12.5px/1.5 var(--font);box-shadow:0 6px 24px rgba(0,0,0,.2);pointer-events:none;text-align:center}
+.asktip.hi{top:126px;bottom:auto}
+.asktip[hidden]{display:none}
+body.ask-pick :is(.main,.pop,.modal .box) :is(p,li,td,th,dd,blockquote,figcaption,h2,h3,h4,.pb,.katex-display){outline:1px dashed var(--muted);outline-offset:3px;border-radius:4px;cursor:pointer}
+body.ask-pick .asks :is(.ask-new,.afu) :is(p,li){outline:0;cursor:auto}
+body.ask-fab .layout{padding-bottom:64px}
 .askbox{position:fixed;z-index:90;right:16px;bottom:16px;width:min(460px,calc(100vw - 32px));max-height:min(80vh,680px);overflow:auto;display:none;background:var(--card);border:1px solid var(--rule2);border-radius:14px;box-shadow:0 12px 48px rgba(0,0,0,.28);padding:12px 14px;font-size:14.5px;overscroll-behavior:contain}
 .askbox.open{display:block}
 .askbox .ah{display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -539,6 +549,7 @@ body.has-ai .ai-only{display:block}
 .asktoast{position:fixed;z-index:95;left:50%;bottom:76px;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:10px 16px;border-radius:999px;border:0;background:var(--ink);color:var(--bg);font:600 14px/1.4 var(--font);box-shadow:0 6px 24px rgba(0,0,0,.28);cursor:default}
 .asktoast.go{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .asktoast[hidden]{display:none}
+body:has(.pop.open) .asktoast{top:118px;bottom:auto}
 @media (max-width:600px){
   /* anchored to the top so the phone keyboard can never cover the question or the send button */
   .askbox{left:8px;right:8px;top:8px;bottom:auto;width:auto;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px)}
@@ -546,4 +557,4 @@ body.has-ai .ai-only{display:block}
   .search{min-width:0}
 }
 @media (max-width:420px){.top.has-back .brand{display:none}}
-@media print{.asksel,.askbox,.asktoast,.btn.ask-btn{display:none!important}}
+@media print{.asksel,.asktip,.askbox,.asktoast,.btn.ask-btn{display:none!important}}

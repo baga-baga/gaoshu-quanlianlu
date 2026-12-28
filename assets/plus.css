@@ -1,0 +1,241 @@
+/* plus.css: the pieces added to the first version, in its own language: white paper, chapter colours, rounded cards, pill buttons */
+
+/* ---------- live figures. Colours have fixed jobs: yellow = what to look at, indigo = the second thing, green = the third, red = where it fails ---------- */
+.nfig{--hi:#a86f00;--lo:#4263eb;--thd:#087f43;--no:#e03131;--s1:var(--bg2);--bg:var(--card)}
+:root[data-theme=dark] .nfig{--hi:#ffd43b;--lo:#91a7ff;--thd:#38d98a;--no:#ff6b6b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .nfig{--hi:#ffd43b;--lo:#91a7ff;--thd:#38d98a;--no:#ff6b6b}}
+.nfig{position:relative;height:216px;margin:0 -18px}
+.nfig .w-fig{height:100%;max-height:none}
+.nfig[hidden]{display:none}
+.ncap{margin:2px 0 6px!important;min-height:27px;font-size:14.5px;line-height:1.6;color:var(--ink2);text-align:center;text-wrap:balance}
+.nknob label{display:flex;align-items:center;gap:12px;min-height:40px;font-size:14.5px;color:var(--ink2)}
+.nknob span{min-width:6em;font-variant-numeric:tabular-nums}
+.nknob input{flex:1;min-width:0;height:32px;accent-color:var(--accent);touch-action:pan-y}
+
+/* ---------- on a station card ---------- */
+.node{overflow:clip}
+.nhook{margin:12px 0 4px!important;font:700 18px/1.6 var(--serif);color:var(--ink);text-wrap:pretty}
+.play .lab{color:var(--l4)}
+.play:not(:has(.nfig:not([hidden]))) .lab{margin-bottom:0}
+.nask{margin:10px 0 0!important;font:700 13px/1.4 var(--font);color:var(--l1)}
+.nask::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:currentColor;margin-right:7px;vertical-align:1px}
+.nconds{display:grid;gap:8px;margin:8px 0}
+.ncond{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:7px 8px 7px 14px;border:1.5px solid var(--rule2);border-radius:10px;background:var(--card);color:var(--ink);font:600 15px/1.5 var(--font);text-align:left;cursor:pointer}
+.ncond .c{flex:1;min-width:0;overflow-wrap:anywhere}
+.ncond .a{flex:none;padding:5px 12px;border:1px solid var(--rule2);border-radius:8px;font:600 13px/1.3 var(--font);color:var(--ink2);background:var(--bg2)}
+.ncond[aria-pressed=true]{border-color:var(--l1);background:color-mix(in srgb,var(--l1) 7%,var(--card))}
+.ncond[aria-pressed=true] .c{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--l1);text-decoration-thickness:2px}
+.ncond[aria-pressed=true] .a{background:var(--l1);border-color:var(--l1);color:#fff}
+:root[data-theme=dark] .ncond[aria-pressed=true] .a{color:#111}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ncond[aria-pressed=true] .a{color:#111}}
+.nstrike.on,.nstrike.on .katex{color:var(--muted)}
+.nstrike.on{text-decoration:line-through;text-decoration-color:var(--l1);text-decoration-thickness:2px}
+.nsay{margin:10px 0 4px;padding:10px 14px 12px;border-left:3px solid var(--l1);border-radius:0 8px 8px 0;background:color-mix(in srgb,var(--l1) 6%,var(--card))}
+.nsay[hidden]{display:none}
+.nsay p{margin:0 0 8px}
+.nsay p:last-child{margin-bottom:0}
+
+/* ---------- the figure that follows the proof ---------- */
+.npin{position:sticky;top:58px;z-index:4;margin:0 -18px 10px;background:var(--card);border-bottom:1px solid var(--rule2)}
+.npin .nfig{height:clamp(128px,22vh,200px);height:clamp(128px,22dvh,200px);margin:0}
+.npin.shut .nfig{height:0;overflow:hidden}
+.npin .w-fig{touch-action:pan-x pan-y}
+.npin .pc{display:flex;align-items:center;gap:10px;min-height:44px;padding:3px 18px}
+.npin .ncap{flex:1;min-width:0;margin:0!important;text-align:left;font-size:14px;line-height:1.45}
+.npin .tbtn{flex:none}
+.ptools:not(:empty){margin:0 0 6px}
+.ptools .tbtn.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.ngone{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 10px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--l1) 35%,var(--rule));border-radius:10px;background:color-mix(in srgb,var(--l1) 6%,var(--card))}
+.ngone p{margin:0;color:var(--l1);font-weight:600}
+.nsnap{margin:14px 0;padding:12px 16px;border:1.5px solid var(--l1);border-radius:12px;background:color-mix(in srgb,var(--l1) 8%,var(--card))}
+.nsnap>b{font:900 18px/1.4 var(--serif);color:var(--l1)}
+.nsnap p{margin:4px 0 10px}
+.gbtns{display:flex;flex-wrap:wrap;gap:8px}
+.ndead{opacity:.38}
+.ngap{display:inline-flex;align-items:center;min-height:30px;margin:0 3px;padding:0 12px;border:1.5px dashed var(--accent);border-radius:999px;background:color-mix(in srgb,var(--accent) 7%,var(--card));color:var(--ink);font:600 14px/1 var(--font);cursor:pointer;vertical-align:1px}
+a.nveil{color:transparent!important;background:var(--bg2);border-radius:4px;border-color:transparent!important;pointer-events:none}
+a.nveil *{visibility:hidden}
+a.got{background:color-mix(in srgb,var(--l3) 16%,transparent);border-radius:4px}
+.gopts{margin:10px 0 14px}
+
+/* ---------- questions ---------- */
+.nquiz{padding-top:4px}
+.nquiz .lab{color:var(--l3)}
+.nquiz .mcq+.mcq{margin-top:20px;padding-top:12px;border-top:1px dashed var(--rule2)}
+.mq{margin:6px 0 10px!important;font-weight:600}
+.mcq .qopts,.gopts{margin-bottom:8px}
+.qopt>span:not(.roundel){flex:1;min-width:0;overflow-wrap:anywhere}
+.mwhy{margin:0 0 6px!important;padding:9px 12px;border-radius:10px;background:var(--bg2)}
+.mwhy[hidden]{display:none}
+.mwhy>b:first-child{color:var(--l3)}
+.mwhy.bad>b:first-child{color:var(--l1)}
+.gopts .mwhy{grid-column:1/-1}
+
+/* ---------- the proof inside a preview card ---------- */
+.peek{margin:10px 0 0;padding:4px 0 0 12px;border-left:3px solid var(--rule2);font-size:14px}
+.peek .qed{display:block;text-align:right;color:var(--muted)}
+
+/* ---------- home ---------- */
+.goon{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.goon .btn{min-height:44px;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+
+/* ---------- 复习 ---------- */
+.quiz,.asks,.hist{width:100%}
+.qcard,.review,.cutp,.qtown{position:relative;overflow-x:clip} /* the hidden copy of a long formula must not widen the page */
+.qnode{position:relative}
+.review,.cutp,.qtown{width:100%;max-width:820px;margin:0 auto}
+.review h1,.cutp h1,.qtown h1{font-size:clamp(28px,5vw,42px);margin:8px 0 10px}
+.cutp h2,.qtown h2{border:0;margin:1.4em 0 .5em}
+.review .crumb{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px;font-weight:600}
+.rv-dots{display:flex;gap:6px;margin:0 0 16px}
+.rv-dots i{flex:1;max-width:44px;height:6px;border-radius:3px;background:var(--rule)}
+.rv-dots .now{background:var(--ink2)}.rv-dots .ok{background:var(--l3)}.rv-dots .mid{background:var(--l2)}.rv-dots .bad{background:var(--l1)}
+.rv-peek{margin:6px 0;border:1px solid var(--rule2);border-radius:10px;background:var(--card)}
+.rv-peek summary{min-height:44px;padding:10px 14px;color:var(--focus);font-weight:600;font-size:14.5px;cursor:pointer}
+.rv-peek .pb,.rv-peek .st{padding:0 14px 8px}
+.rv-step{margin:12px 0 16px;padding:8px 16px;border-left:3px solid var(--rule2)}
+.rv-gap{display:inline-block;min-width:4.5em;border-bottom:2px solid var(--l1);text-align:center;color:var(--l1);font-weight:700}
+.rv-case{margin:12px 0 14px;padding:4px 16px 8px;border:1px solid var(--rule2);border-radius:12px;background:var(--card);overflow:clip}
+.rv-case .nfig{height:190px;margin:0 -16px}
+.rv-dunno{margin:6px 0 0}
+.rv-foot{margin:18px 0 0;padding:14px 16px;border-radius:12px;background:var(--bg2);border-left:4px solid var(--l3)}
+.rv-foot.bad{border-color:var(--l1)}.rv-foot.mid{border-color:var(--l2)}
+.rv-foot p{margin:0 0 10px}
+.rv-all{display:grid;gap:8px;margin:16px 0}
+.rv-all a{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 14px;border:1px solid var(--rule2);border-radius:12px;background:var(--card);color:var(--ink)}
+.rv-all b{flex:1;min-width:8em}
+.rv-all .bad{color:var(--l1)}.rv-all .ok{color:var(--l3)}.rv-all .mid{color:var(--l2)}
+
+/* ---------- 抽掉一站 ---------- */
+.ct-b{margin:6px 0 4px}
+.ct-b svg{max-height:62vh;max-height:62dvh}
+.ct-b circle{transition:fill .3s,stroke .3s}
+.ct-b .c-no{fill:var(--bg);stroke:var(--rule2);stroke-width:2}
+.ct-b .c-src{fill:var(--l1);stroke:var(--l1);stroke-width:7}
+.ct-b .ct-pick{fill:none;stroke:var(--ink);stroke-width:3}
+.ct-panel{margin:10px 0 0;padding:12px 16px 14px;border-radius:14px;background:var(--bg2)}
+.q-name{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.q-name h2,.q-name h3{margin:0;padding:0;font-size:20px}
+.ct-big{margin:2px 0!important;font:900 24px/1.2 var(--serif)}
+.ct-big b{font-size:44px;color:var(--l1);font-variant-numeric:tabular-nums}
+.ct-more{margin-top:14px;padding-top:14px;border-top:1px solid var(--rule2)}
+.ct-panel .btn{white-space:normal;line-height:1.35;padding:8px 14px;text-align:left}
+.qchain .arr{color:var(--muted)}
+.ct-lines{display:grid;gap:8px;margin:16px 0 6px}
+.ct-lines>div{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:14px;line-height:1.3}
+.ct-lines span:not(.roundel){display:flex;align-items:center;gap:8px}
+.ct-lines i{height:12px;border-radius:6px;background:var(--rule2);overflow:hidden}
+.ct-lines u{display:block;height:100%;background:var(--c);transition:width .5s}
+.ct-lines em{background:none;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.ct-pre{display:grid;gap:8px}
+.ct-pre button,.ct-top button{width:100%;border:1px solid var(--rule2);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.ct-pre button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:12px 16px;line-height:1.5}
+.ct-pre b{font-family:var(--serif)}
+.ct-pre em{grid-row:1/3;grid-column:2;align-self:center;background:none;font:900 24px/1 var(--serif);color:var(--l1)}
+.ct-pre span{grid-column:1;font-size:14px;color:var(--ink2)}
+.ct-top{list-style:none;margin:12px 0;padding:0;display:grid;gap:6px}
+.ct-top li{margin:0}
+.ct-top button{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 14px}
+.ct-top span:not(.roundel){flex:1;min-width:0}
+.ct-top em{background:none;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* ---------- 有理数镇 ---------- */
+.town{display:block;width:100%;max-width:560px;height:auto;margin:0 auto 6px}
+.town text{font:600 13px var(--font);fill:var(--muted)}
+.town .t-say{fill:var(--l1);font-weight:700}
+.town.filled .t-say{fill:var(--l3)}
+.t-line{fill:none;stroke:var(--l9);stroke-width:5;stroke-linecap:round}
+.t-mend{fill:none;stroke:var(--l3);stroke-width:5;stroke-linecap:round;opacity:0;transition:opacity .4s}
+.town.filled .t-mend{opacity:1}
+.t-end{fill:var(--bg);stroke:var(--l1);stroke-width:2.5}
+.town.filled .t-end{stroke:var(--l9)}
+.t-pick{fill:none;stroke:var(--ink);stroke-width:2}
+.town .w{cursor:pointer}
+.town .w circle{fill:var(--bg);stroke:var(--c);stroke-width:3}
+.town .w.known circle{fill:var(--c)}
+.town .w path{fill:none;stroke:var(--l1);stroke-width:2.6;stroke-linecap:round;opacity:0}
+.town .w.down circle{fill:var(--bg);stroke:var(--rule2)}
+.town .w.down path{opacity:1}
+.q-dying circle{animation:qd .7s steps(1)}
+@keyframes qd{0%,22%,46%,70%{opacity:1}12%,34%,58%{opacity:.25}}
+.q-foot{display:flex;gap:10px;margin:22px 0 10px}
+.q-main{display:flex;flex:1;gap:10px}
+.q-foot .btn{min-height:48px;justify-content:center}
+.q-main .btn{flex:1;font-size:15.5px}
+.q-no{display:flex;justify-content:space-between;color:var(--muted);font-size:14px}
+.q-st{padding:10px 14px;border-left:3px solid var(--l4);border-radius:0 8px 8px 0;background:color-mix(in srgb,var(--l4) 5%,var(--card))}
+.q-cards{margin:14px 0;padding:10px 16px;border-radius:12px;background:var(--bg2)}
+.q-cards p{margin:.3em 0}
+.q-cards p:first-child{color:var(--muted);font-size:14px}
+.q-out{margin-top:14px;padding:12px 16px;border:1.5px solid var(--l3);border-radius:12px;overflow:clip}
+.q-out.gone{border-color:var(--l1)}
+.q-v{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 6px!important}
+.q-v b{font:900 21px/1.3 var(--serif);color:var(--l3)}
+.q-out.gone .q-v b{color:var(--l1)}
+.q-v span{font-size:14px;color:var(--ink2)}
+.q-fig{margin:10px 0;border:1px solid var(--rule2);border-radius:12px;overflow:hidden;background:var(--card)}
+.q-ctl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.q-ctl .btn:disabled{opacity:.4}
+.q-read p{margin:.35em 0}
+.q-bids{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.q-bids button{min-width:56px;min-height:44px;padding:0 14px;border:1px solid var(--rule2);border-radius:999px;background:var(--card);color:var(--ink);font:600 16px/1 var(--font);cursor:pointer}
+.q-bids .again{background:var(--ink);border-color:var(--ink);color:var(--bg);font-size:14px}
+.q-duel{list-style:none;margin:10px 0;padding:0}
+.q-duel li{margin:0;padding:10px 0;border-bottom:1px solid var(--rule)}
+.q-duel p{margin:0;overflow-wrap:anywhere}
+.q-duel b{font-size:18px}
+.q-duel small{margin-left:8px;color:var(--muted);font-size:13px}
+.q-duel span{display:block;color:var(--ink2);font-size:14px}
+.q-ax{margin:16px 0!important;padding:16px 18px;border:2px solid var(--ax);border-radius:14px;font:900 20px/1.6 var(--serif)}
+.q-tally dt{display:flex;align-items:baseline;gap:10px;margin-top:14px;font-weight:700}
+.q-tally dt b{font:900 26px/1 var(--serif)}
+.q-tally dd{margin:4px 0 0}
+.tnote a.ref{font-size:inherit}
+
+@media (max-width:600px){
+  .nfig,.npin{margin-left:-14px;margin-right:-14px}
+  .npin .pc{padding:3px 14px}
+  .npin .tbtn{height:34px}
+  .rv-case .nfig{margin:0 -16px}
+  .q-name h2,.q-name h3{font-size:19px}
+}
+@media print{.play,.npin,.ptools,.nquiz{display:none}}
+
+/* ---------- 期末复习 ---------- */
+.exam{width:100%;max-width:820px;margin:0 auto}
+.exam h1{font-size:clamp(28px,5vw,42px);margin:8px 0 10px}
+.exam h2{display:flex;align-items:baseline;gap:10px;border:0;margin:1.8em 0 .2em}
+.exam h2 small{color:var(--muted);font:600 15px var(--font)}
+.ek-note{margin:0 0 12px;color:var(--ink2)}
+.ek-prog{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:18px 0 12px}
+.ek-prog>span:first-child{flex:1 1 260px}
+.ek-bar{order:3;flex:1 0 100%;height:6px;border-radius:3px;background:var(--rule);overflow:hidden}
+.ek-bar i{display:block;height:100%;background:var(--l3);transition:width .25s}
+.ek-jump{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.ek{margin:14px 0;padding:16px 18px 18px;border:1px solid var(--rule2);border-radius:14px;background:var(--card)}
+.ek[hidden],.ek-part[hidden]{display:none}
+.ek.ok{border-color:var(--l3)}
+.ek-h{display:flex;align-items:flex-start;gap:12px}
+.ek-h h3{flex:1;margin:6px 0 0;font-size:20px;line-height:1.4}
+.ek-ok{flex:none}
+.ek-ok.on{background:var(--l3);border-color:var(--l3);color:var(--bg)}
+.ek-tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.ek-tag{padding:3px 9px;border-radius:6px;background:var(--bg2);color:var(--ink2);font-size:13px;font-weight:600;line-height:1.4}
+.ek-tag.bk{background:none;box-shadow:inset 0 0 0 1px var(--rule2)}
+.ek>p,.ek>ol,.ek>ul{margin:.5em 0}
+.ek .tbl table{width:auto;min-width:min(100%,320px);margin:.6em 0}
+.ek .rv-peek summary{color:var(--ink);font-weight:500;font-size:15.5px;line-height:1.7}
+.ek .rv-peek .pb{padding-top:2px}
+.ek-gos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px;margin-top:14px}
+.ek-gos>p{grid-column:1/-1;margin:0;color:var(--muted);font-size:13.5px;font-weight:600}
+.ek-go{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border:1px solid var(--rule2);border-left:4px solid var(--accent);border-radius:10px;background:var(--card);color:var(--ink)}
+.ek-go:hover{border-color:var(--accent);text-decoration:none}
+.ek-go>span:not(.roundel){flex:1;min-width:0}
+.ek-go b{display:block;font-size:15px;font-weight:600;line-height:1.4}
+.ek-go small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}
+.ek-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 18px}
+.ek-pages button{display:flex;align-items:baseline;gap:12px;min-height:44px;padding:10px 0;border:0;border-bottom:1px solid var(--rule);background:none;color:var(--ink);font:400 14.5px/1.4 var(--font);text-align:left;cursor:pointer}
+.ek-pages b{flex:0 0 8.2em;font-weight:600}
+.ek-pages span{color:var(--focus)}
+.example.flash{animation:fl 1.6s ease-out}
+@media (max-width:600px){.ek{padding:14px 14px 16px}.ek-h h3{font-size:18.5px}}
